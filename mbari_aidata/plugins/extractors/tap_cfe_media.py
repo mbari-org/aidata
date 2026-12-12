@@ -37,6 +37,7 @@ def extract_videos(media_path: Path, max_videos: Optional[int] = None) -> pd.Dat
 
     # Create a dataframe to store the combined data in a media_path column in sorted order
     df = pd.DataFrame()
+    df["media_path"] = []
     acceptable_extensions = ["mp4"]
 
     # Check if media_path is a txt file containing list of paths
@@ -99,6 +100,7 @@ def extract_images(media_path: Path, max_images: Optional[int] = None) -> pd.Dat
 
     # Create a dataframe to store the combined data in an media_path column in sorted order
     df = pd.DataFrame()
+    df["media_path"] = []
     acceptable_extensions = ["png", "jpg", "jpeg", "JPEG", "PNG"]
 
     # Check if media_path is a txt file containing list of paths
