@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.84.0 (2026-12-12)
+
+### Features
+
+- **download**: Add --concurrent to include all localizations in selected frames
+  ([`d4982f3`](https://github.com/mbari-org/aidata/commit/d4982f3102181b4fec3973c791b675c317423844))
+
+
 ## v1.83.0 (2026-12-12)
 
 ### Build System
