@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.84.1 (2026-12-12)
+
+### Bug Fixes
+
+- Initialize media_path column to avoid KeyError on missing data for most tap extractors
+  ([`44470f6`](https://github.com/mbari-org/aidata/commit/44470f6b91b39a29c4629f15f1547bfc38081fa1))
+
+
 ## v1.84.0 (2026-12-12)
 
 ### Features
