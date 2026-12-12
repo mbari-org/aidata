@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v1.83.0 (2026-12-12)
+
+### Build System
+
+- **deps**: Bump numpy from 1.26.4 to 2.2.6
+  ([`e65f9a1`](https://github.com/mbari-org/aidata/commit/e65f9a12267d979e9a48e6956332c57a45b5b9c4))
+
+### Features
+
+- **download**: Keep full frames after --crop-roi by default
+  ([`440fb90`](https://github.com/mbari-org/aidata/commit/440fb9050cf57bf2fb9f20ec8c1896a0ef2beff4))
+
+
 ## v1.82.0 (2026-10-31)
 
 ### Features
