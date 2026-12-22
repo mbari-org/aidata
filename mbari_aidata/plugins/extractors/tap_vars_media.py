@@ -18,6 +18,7 @@ def extract_media(media_path: Path, max_images: int = -1) -> pd.DataFrame:
 
     # Create a dataframe to store the combined data
     media_df = pd.DataFrame()
+    media_df["media_path"] = []
     allowed_extensions = [".jpg"]
 
     # Check if media_path is a txt file containing list of paths

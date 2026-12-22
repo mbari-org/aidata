@@ -1,5 +1,5 @@
 # mbari_aidata, Apache-2.0 license
-# Filename: plugins/extractor/tap_planktivore_media.py
+# Filename: plugins/extractors/tap_planktivore_media.py
 # Description: Extracts data from CFE image meta data
 import re
 from datetime import datetime, timezone
@@ -14,7 +14,7 @@ from mbari_aidata.logger import info,debug
 from mbari_aidata.plugins.extractors.media_types import MediaType
 
 
-def extract_media(media_path: Path, max_images: Optional[int] = None) -> pd.DataFrame:
+def extract_media(media_path: Path, max_images: Optional[int] = None, parse_timestamps: bool = True) -> pd.DataFrame:
     """Extracts Planktivore image meta data
     Examples:
         low_mag_cam-1713221040057971-92665779216-379-021-1178-1882-36-36_rawcolor.png
@@ -25,6 +25,7 @@ def extract_media(media_path: Path, max_images: Optional[int] = None) -> pd.Data
 
     # Create a dataframe to store the combined data in the media_path column in sorted order
     images_df = pd.DataFrame()
+    images_df["media_path"] = []
     allowed_extensions = [".png", ".jpg"]
 
     # Check if media_path is a txt file containing list of paths
@@ -36,6 +37,15 @@ def extract_media(media_path: Path, max_images: Optional[int] = None) -> pd.Data
                                    Path(p).suffix.lower() in [ext.lower() for ext in allowed_extensions]]
     elif media_path.is_dir():
         images_df["media_path"] = [str(file) for file in media_path.rglob("*") if file.suffix.lower() in allowed_extensions]
+    elif media_path.is_file() and media_path.suffix.lower() == ".parquet":
+        frame = pd.read_parquet(media_path)
+        if "filename" not in frame.columns:
+            raise ValueError(f"{media_path} is missing required column 'filename'")
+        images_df["media_path"] = [
+            str(name)
+            for name in frame["filename"].tolist()
+            if Path(str(name)).suffix.lower() in allowed_extensions
+        ]
     elif media_path.is_file():
         images_df["media_path"] = [str(media_path)]
         # Keep only if it has acceptable extension
@@ -46,12 +56,16 @@ def extract_media(media_path: Path, max_images: Optional[int] = None) -> pd.Data
     if max_images and max_images > 0:
         images_df = images_df.iloc[:max_images]
 
+    info(f"Found {len(images_df)} unique images")
+    if not parse_timestamps:
+        images_df["media_type"] = MediaType.IMAGE
+        return images_df
+
     pattern1 = re.compile(r'\d{8}T\d{6}\.\d+Z')
     pattern2 = re.compile(r'(high_mag_cam|low_mag_cam)-(\d{16})')
 
     # Grab any additional metadata from the image name,
     iso_datetime = {}
-    info(f"Found {len(images_df)} unique images")
     for index, row in images_df.iterrows():
         image_name = row["media_path"]
         if image_name.startswith("http"):

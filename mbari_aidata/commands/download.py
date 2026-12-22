@@ -21,6 +21,11 @@ DEFAULT_BASE_DIR = Path.home() / "mbari_aidata" / "datasets"
 @common_args.version
 @common_args.dry_run
 @click.option(
+    "--exclude-versions",
+    type=str,
+    help="Comma separated list of versions to exclude. Can only be used when --version is not set.",
+)
+@click.option(
     "--base-path",
     default=DEFAULT_BASE_DIR,
     type=Path,
@@ -40,6 +45,16 @@ DEFAULT_BASE_DIR = Path.home() / "mbari_aidata" / "datasets"
     help='Comma separated list of concepts to download, or "all" for all concepts. For legacy projects only',
 )
 @click.option("--crop-roi", is_flag=True, help="True to download the rois cropped from the original images/video.")
+@click.option(
+    "--delete",
+    "--clean",
+    "delete_full_frames",
+    is_flag=True,
+    help=(
+        "Delete downloaded full-frame images after ROI crops are created (requires --crop-roi). "
+        "Full frames are kept by default so they are not downloaded again."
+    ),
+)
 @click.option(
     "--external-video-root",
     type=Path,
@@ -64,6 +79,16 @@ DEFAULT_BASE_DIR = Path.home() / "mbari_aidata" / "datasets"
 @click.option("--save-score", is_flag=True, help="True to save score in YOLO output, False if not.")
 @click.option("--verified", is_flag=True, help="True if only download verified annotations.")
 @click.option("--unverified", is_flag=True, help="True if only download not verified annotations.")
+@click.option(
+    "--concurrent",
+    is_flag=True,
+    help=(
+        "Also download every localization in the same frame as a selected one, even those that fail "
+        "--labels, --concepts, --verified, --unverified, --min-score, --min-saliency, --max-saliency, "
+        "--generator or --group. Only --version still applies. Use with --voc for full-coverage "
+        "object detection datasets. Cannot be used with --crop-roi."
+    ),
+)
 @click.option("--single-class", type=str, help="Set to collapse all classes into a single class, e.g. 'marine organism'")
 @click.option(
     "--skip-image-download", is_flag=True, help="Skip image download, only download annotations. CIFAR requires images."
@@ -80,10 +105,12 @@ def download(
     max_saliency: int,
     min_score: float,
     version: str,
+    exclude_versions: str,
     generator: str,
     labels: str,
     concepts: str,
     crop_roi: bool,
+    delete_full_frames: bool,
     external_video_root: Optional[Path],
     resize: int,
     fill: Optional[str],
@@ -97,13 +124,17 @@ def download(
     verified: bool,
     unverified: bool,
     dry_run: bool,
+    concurrent: bool,
 ) -> bool:
     from mbari_aidata.logger import create_logger_file, info, exception
-    from mbari_aidata.generators.coco_voc import download as download_full
-    from mbari_aidata.plugins.loaders.tator.common import init_yaml_config, init_api_project, find_project
 
     create_logger_file("download")
     try:
+        if version and exclude_versions:
+            raise click.UsageError("--version and --exclude-versions cannot be used together")
+        from mbari_aidata.generators.coco_voc import download as download_full
+        from mbari_aidata.plugins.loaders.tator.common import init_yaml_config, init_api_project, find_project
+
         if external_video_root is not None:
             if not crop_roi:
                 raise click.UsageError("--external-video-root requires --crop-roi")
@@ -114,6 +145,10 @@ def download(
                 )
         if fill is not None and not crop_roi:
             raise click.UsageError("--fill requires --crop-roi")
+        if concurrent and crop_roi:
+            raise click.UsageError("--concurrent cannot be used with --crop-roi; it is for full-frame detection datasets")
+        if delete_full_frames and not crop_roi:
+            raise click.UsageError("--delete/--clean requires --crop-roi")
         base_path.mkdir(exist_ok=True, parents=True)
         # Load the configuration file
         config_dict = init_yaml_config(config)
@@ -143,17 +178,17 @@ def download(
             labels_list = []
         else:
             labels_list = labels.split(",")
-            labels_list = [l.strip() for l in labels_list]
+            labels_list = [label.strip() for label in labels_list]
             # Check if this is empty
             if len(labels_list) == 1 and labels_list[0] == "":
                 labels_list = []
             # Strip off any zero length strings
-            labels_list = [l for l in labels_list if len(l) > 0]
+            labels_list = [label for label in labels_list if len(label) > 0]
         if concepts == "all":
             concepts_list = []
         else:
             concepts_list = concepts.split(",")
-            concepts_list = [l.strip() for l in concepts_list]
+            concepts_list = [concept.strip() for concept in concepts_list]
             # Check if this is empty
             if len(concepts_list) == 1 and concepts_list[0] == "":
                 concepts_list = []
@@ -163,11 +198,14 @@ def download(
         # Convert comma separated list of versions to a list
         if version:
             version_list = version.split(",")
-            version_list = [l.strip() for l in version_list]
+            version_list = [version_name.strip() for version_name in version_list]
         else:
             # If no version is specified, download all versions
             versions = api.get_version_list(project.id)
             version_list = [v.name for v in versions]
+            if exclude_versions:
+                excluded_version_list = [v.strip() for v in exclude_versions.split(",") if v.strip()]
+                version_list = [v for v in version_list if v not in excluded_version_list]
 
         success = download_full(
             api,
@@ -193,12 +231,16 @@ def download(
             coco=coco,
             cifar=cifar,
             crop_roi=crop_roi,
+            delete_full_frames=delete_full_frames,
             external_video_root=external_video_root,
             resize=resize,
             fill=fill,
             dry_run=dry_run,
+            concurrent_localizations=concurrent,
         )
         return success
+    except click.ClickException:
+        raise
     except Exception as e:
         exception(f"Error: {e}")
         return False
