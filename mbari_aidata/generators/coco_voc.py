@@ -22,6 +22,7 @@ from mbari_aidata.generators.localization_csv import (
     get_media_attribute_columns,
     get_localization_csv_row,
 )
+from mbari_aidata.plugins.loaders.tator.common import match_versions
 from mbari_aidata.generators.utils import build_roi_crop_filter, combine_localizations, crop_frame, crop_frame_multi
 from tator.openapi.tator_openapi import Localization  
 
@@ -92,7 +93,7 @@ def download(
     :param min_saliency: minimum saliency score, e.g. 500
     :param max_saliency: maximum saliency score, e.g. 500
     :param min_score: minimum model score, e.g. 0.5
-    :param version_list: version name(s), e.g. ['Baseline'] to download
+    :param version_list: version name(s) or number(s), e.g. ['Baseline'] or ['0'] to download
     :param verified: (optional) True if only verified annotations should be downloaded
     :param unverified: (optional) True if only unverified annotations should be downloaded
     :param generator: generator name, e.g. 'vars-labelbot' or 'vars-annotation'
@@ -123,8 +124,9 @@ def download(
         versions = api.get_version_list(project=project_id)
         debug(versions)
 
-        # Find the version by name
-        version_ids = [v.id for v in versions if v.name in version_list]
+        # Find the versions by name or number
+        matched_ids = {v.id for version in version_list for v in match_versions(versions, version)}
+        version_ids = [v.id for v in versions if v.id in matched_ids]
         if len(version_ids) != len(version_list):
             err(f"Could not find all versions {version_list}")
             return False

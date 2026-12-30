@@ -2,7 +2,7 @@
 # Filename: plugins/loaders/tator/common.py
 # Description: Common database functions
 import os
-from typing import Tuple, Any
+from typing import Tuple, Any, List
 from urllib.parse import urlparse
 
 import yaml
@@ -41,12 +41,26 @@ def create_version(api: TatorApi, project: Project, version: str) -> int:
         err(f"Error creating version {version}: {e}")
         raise e
 
+def match_versions(versions: List[Any], version: str) -> List[Any]:
+    """
+    Find the versions a user-supplied name or number refers to. Names take precedence, so a version named "2" is
+    chosen over version number 2.
+    :param versions: list of version objects in the project
+    :param version: version name or number, e.g. Baseline or 0
+    :return: list of matching version objects; empty if there are none
+    """
+    matches = [v for v in versions if v.name == version]
+    if not matches and version.isdecimal():
+        matches = [v for v in versions if v.number == int(version)]
+    return matches
+
+
 def get_version_id(api: TatorApi, project: Project, version: str) -> int:
     """
     Get the version ID for the given project
     :param api: :class:`TatorApi` object
     :param project: project object
-    :param version: version name
+    :param version: version name or number
     :return: version ID
     """
     versions = api.get_version_list(project=project.id)
@@ -56,15 +70,15 @@ def get_version_id(api: TatorApi, project: Project, version: str) -> int:
     if version is None or len(version) == 0:
         raise Exception(f"A version must be specified, e.g. Baseline")
 
-    # Find the version by name
-    version_match = [v for v in versions if v.name == version]
+    # Find the version by name or number
+    version_match = match_versions(versions, version)
     if len(version_match) == 0:
         err(f"Could not find version {version}")
         version_id = create_version(api, project, version)
         return version_id
     if len(version_match) > 1:
-        err(f"Found multiple versions with name {version}")
-        raise ValueError(f"Found multiple versions with name {version}")
+        err(f"Found multiple versions with name or number {version}")
+        raise ValueError(f"Found multiple versions with name or number {version}")
     return version_match[0].id
 
 def get_api(host='https://cloud.tator.io', token=os.getenv('TATOR_TOKEN'), disable_ssl_verify=False) -> TatorApi:

@@ -21,7 +21,7 @@ More documentation and examples are available at [https://docs.mbari.org/interna
 * Duplicate Detection & flexible media references: Supports duplicate media load checks with the --check-duplicates flag. 
 * Flexible media load: Images or video can be loaded through a web server without needing to upload or move them from your internal NFS project mounts, or, video can be uploaded without needing to figure out how to do the video transcoding required for web viewing.
 * Video tracks can be uploaded into Tator for annotation, including time-decay weighted tracks (TWDA).
-* Data versions can be downloaded into a single dataset for training or evaluation using the --version flag with comma separated values, otherwise localization data is combined through Non-Maximum Suppression (NMS) to remove duplicate boxes.
+* Data versions can be downloaded into a single dataset for training or evaluation using the --version flag with comma separated names or numbers, otherwise localization data is combined through Non-Maximum Suppression (NMS) to remove duplicate boxes.
 * Augmentation Support: Augment VOC datasets with [Albumentations](https://albumentations.ai/) and create negative examples to boost your model performance.
 * Real-Time Uploads: Pushes localizations to [Tator](https://www.tator.io/) via [Redis](https://redis.io/glossary/redis-queue/) queues for real-time workflows.
 
